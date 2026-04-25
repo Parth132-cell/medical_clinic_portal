@@ -1,0 +1,49 @@
+{
+  "project_info": {
+    "project_number": "406735445603",
+    "firebase_url": "https://donation-2a91c-default-rtdb.firebaseio.com",
+    "project_id": "donation-2a91c",
+    "storage_bucket": "donation-2a91c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:406735445603:android:7bc64e679b1f65ef79e256",
+        "android_client_info": {
+          "package_name": "com.example.doctor_portal"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDLVQ1p4qgu52F19bqIW5q6w5PRtq0iqjI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:406735445603:android:4a8391786146853e79e256",
+        "android_client_info": {
+          "package_name": "com.example.donation"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDLVQ1p4qgu52F19bqIW5q6w5PRtq0iqjI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
