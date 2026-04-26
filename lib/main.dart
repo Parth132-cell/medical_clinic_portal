@@ -40,7 +40,10 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'firebase_options.dart';
+import 'screens/medicine_manager_screen.dart';
+import 'screens/patient_report_screen.dart';
 import 'services/clinic_controller.dart';
+import 'services/medicine_service.dart';
 import 'services/models.dart'
     hide
         PatientHistory,
@@ -2677,6 +2680,33 @@ class _DoctorPortalState extends State<DoctorPortal>
         title: const Text('Doctor Portal'),
         actions: [
           IconButton(
+            icon: const Icon(Icons.medication_outlined),
+            tooltip: 'Manage Medicines',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => MedicineManagerScreen(
+                    clinicCode: widget.controller.clinicId,
+                  ),
+                ),
+              );
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.assessment_outlined),
+            tooltip: 'Patient Reports',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) =>
+                      PatientReportScreen(controller: widget.controller),
+                ),
+              );
+            },
+          ),
+          IconButton(
             icon: const Icon(Icons.swap_horiz),
             tooltip: 'Switch to Receptionist',
             onPressed: widget.onSwitchRole,
@@ -3511,6 +3541,7 @@ class _DoctorReviewFormState extends State<_DoctorReviewForm> {
                 onChanged: widget.onMedicineChanged,
                 onDelete: () =>
                     setState(() => widget.medicineDraft.removeAt(entry.key)),
+                clinicCode: widget.controller.clinicId,
               );
             }).toList(),
           ),
@@ -3802,10 +3833,12 @@ class _MedicineRow extends StatelessWidget {
     required this.draft,
     required this.onChanged,
     required this.onDelete,
+    required this.clinicCode,
   });
   final MedicineEntryDraft draft;
   final VoidCallback onChanged;
   final VoidCallback onDelete;
+  final String clinicCode;
 
   @override
   Widget build(BuildContext context) {
@@ -3815,7 +3848,7 @@ class _MedicineRow extends StatelessWidget {
       child: isNarrow
           ? Column(
               children: [
-                _medicineDropdown(),
+                _medicineDropdown(context),
                 const SizedBox(height: 8),
                 Row(
                   children: [
@@ -3833,7 +3866,7 @@ class _MedicineRow extends StatelessWidget {
             )
           : Row(
               children: [
-                Expanded(child: _medicineDropdown()),
+                Expanded(child: _medicineDropdown(context)),
                 const SizedBox(width: 8),
                 Expanded(child: _dosageDropdown()),
                 IconButton(
@@ -3849,17 +3882,66 @@ class _MedicineRow extends StatelessWidget {
     );
   }
 
-  Widget _medicineDropdown() {
-    return DropdownButtonFormField<String>(
-      value: draft.medicine,
-      decoration: const InputDecoration(labelText: 'Medicine'),
-      isExpanded: true,
-      items: medicineCatalog
-          .map((m) => DropdownMenuItem(value: m, child: Text(m)))
-          .toList(),
-      onChanged: (v) {
-        draft.medicine = v;
-        onChanged();
+  Widget _medicineDropdown(BuildContext context) {
+    final service = MedicineService(clinicCode: clinicCode);
+    return StreamBuilder<List<String>>(
+      stream: service.medicineNamesStream(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const TextField(
+            enabled: false,
+            decoration: InputDecoration(
+              labelText: 'Medicine',
+              hintText: 'Loading medicines…',
+              prefixIcon: SizedBox(
+                width: 16,
+                height: 16,
+                child: Center(
+                  child: SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
+
+        final medicines = snapshot.data ?? [];
+        final items = medicines.isNotEmpty ? medicines : medicineCatalog;
+
+        // If current draft value is no longer in the list, reset it
+        final currentValue =
+            (draft.medicine != null && items.contains(draft.medicine))
+            ? draft.medicine
+            : null;
+
+        return DropdownButtonFormField<String>(
+          value: currentValue,
+          decoration: InputDecoration(
+            labelText: 'Medicine',
+            suffixIcon: medicines.isEmpty
+                ? Tooltip(
+                    message:
+                        'Using built-in list. Tap 💊 in the toolbar to manage medicines.',
+                    child: Icon(
+                      Icons.info_outline,
+                      size: 18,
+                      color: Colors.grey.shade400,
+                    ),
+                  )
+                : null,
+          ),
+          isExpanded: true,
+          items: items
+              .map((m) => DropdownMenuItem(value: m, child: Text(m)))
+              .toList(),
+          onChanged: (v) {
+            draft.medicine = v;
+            onChanged();
+          },
+        );
       },
     );
   }
@@ -3887,6 +3969,7 @@ const List<String> dosagePresets = [
   'Once a day',
 ];
 
+/// Fallback shown when Firebase /medicines is empty (no Excel uploaded yet).
 const List<String> medicineCatalog = [
   'Paracetamol 500mg',
   'Amoxicillin 500mg',
