@@ -15,249 +15,14 @@ import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/errors/app_failure.dart';
+import '../core/utils/date_x.dart';
+import '../core/utils/phone_x.dart';
+import '../data/firebase_paths.dart';
+import '../data/repositories/token_repository.dart';
 import 'models.dart';
+export 'models.dart'; // single source of truth — see models.dart header
 import '../platform_bridge/firebase_bridge.dart'; // for openPrescription / PDF
-
-// ─────────────────────────────────────────────────────────────────────────────
-// MODELS
-// ─────────────────────────────────────────────────────────────────────────────
-
-enum RecordStatus { pending, confirmed }
-
-enum FollowUpStatus { none, upcoming, today, overdue }
-
-// ── PatientRecord ─────────────────────────────────────────────────────────────
-class PatientRecord {
-  PatientRecord({
-    required this.id,
-    required this.patientId,
-    required this.patientName,
-    required this.age,
-    required this.address,
-    required this.phoneNumber,
-    required this.caseDescription,
-    required this.caseType,
-    required this.status,
-    required this.createdAt,
-    required this.appointmentNumber,
-    this.prescription,
-    this.followUpDate,
-    this.reminderSent = false,
-  });
-
-  final String id;
-  final String patientId;
-  final String patientName;
-  final int age;
-  final String address;
-  final String phoneNumber;
-  final String caseDescription;
-  final String caseType; // 'New Case' | 'Follow-up'
-  final RecordStatus status;
-  final DateTime createdAt;
-  final String appointmentNumber;
-  final Prescription? prescription;
-  final DateTime? followUpDate;
-  final bool reminderSent;
-
-  // ── Computed properties ───────────────────────────────────────────────────
-
-  String get statusLabel =>
-      status == RecordStatus.confirmed ? 'Confirmed' : 'Pending';
-
-  String get formattedCreatedAt => _formatDateTime(createdAt);
-
-  String? get formattedFollowUpDate =>
-      followUpDate != null ? _formatDate(followUpDate!) : null;
-
-  FollowUpStatus get followUpStatus {
-    if (followUpDate == null) return FollowUpStatus.none;
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final due = DateTime(
-      followUpDate!.year,
-      followUpDate!.month,
-      followUpDate!.day,
-    );
-    if (due.isBefore(today)) return FollowUpStatus.overdue;
-    if (due.isAtSameMomentAs(today)) return FollowUpStatus.today;
-    return FollowUpStatus.upcoming;
-  }
-
-  // ── Serialisation ─────────────────────────────────────────────────────────
-
-  Map<String, dynamic> toJson() {
-    final map = <String, dynamic>{
-      'patientId': patientId,
-      'patientName': patientName,
-      'age': age,
-      'address': address,
-      'phoneNumber': phoneNumber,
-      'caseDescription': caseDescription,
-      'caseType': caseType,
-      'status': status.name,
-      'createdAt': createdAt.toIso8601String(),
-      'appointmentNumber': appointmentNumber,
-      'reminderSent': reminderSent,
-    };
-    // Only add non-null optional fields
-    if (prescription != null) map['prescription'] = prescription!.toJson();
-    if (followUpDate != null)
-      map['followUpDate'] = followUpDate!.toIso8601String();
-    return map;
-  }
-
-  factory PatientRecord.fromJson(
-    Map<String, dynamic> json, {
-    required String id,
-  }) {
-    return PatientRecord(
-      id: id,
-      patientId: json['patientId'] as String? ?? '',
-      patientName: json['patientName'] as String? ?? '',
-      age: (json['age'] as num?)?.toInt() ?? 0,
-      address: json['address'] as String? ?? '',
-      phoneNumber: json['phoneNumber'] as String? ?? '',
-      caseDescription: json['caseDescription'] as String? ?? '',
-      caseType: json['caseType'] as String? ?? 'New Case',
-      status: RecordStatus.values.firstWhere(
-        (e) => e.name == json['status'],
-        orElse: () => RecordStatus.pending,
-      ),
-      createdAt:
-          DateTime.tryParse(json['createdAt'] as String? ?? '') ??
-          DateTime.now(),
-      appointmentNumber: json['appointmentNumber'] as String? ?? '',
-      prescription: json['prescription'] != null
-          ? Prescription.fromJson(
-              Map<String, dynamic>.from(json['prescription'] as Map),
-            )
-          : null,
-      followUpDate: json['followUpDate'] != null
-          ? DateTime.tryParse(json['followUpDate'] as String)
-          : null,
-      reminderSent: json['reminderSent'] as bool? ?? false,
-    );
-  }
-
-  PatientRecord copyWith({
-    RecordStatus? status,
-    Prescription? prescription,
-    DateTime? followUpDate,
-    bool? reminderSent,
-    bool clearFollowUp = false,
-  }) {
-    return PatientRecord(
-      id: id,
-      patientId: patientId,
-      patientName: patientName,
-      age: age,
-      address: address,
-      phoneNumber: phoneNumber,
-      caseDescription: caseDescription,
-      caseType: caseType,
-      status: status ?? this.status,
-      createdAt: createdAt,
-      appointmentNumber: appointmentNumber,
-      prescription: prescription ?? this.prescription,
-      followUpDate: clearFollowUp ? null : (followUpDate ?? this.followUpDate),
-      reminderSent: reminderSent ?? this.reminderSent,
-    );
-  }
-}
-
-// ── Prescription ──────────────────────────────────────────────────────────────
-class Prescription {
-  Prescription({
-    required this.doctorNotes,
-    required this.medicines,
-    required this.consultationFee,
-    required this.createdAt,
-  });
-
-  final String doctorNotes;
-  final List<PrescriptionMedicine> medicines;
-  final double consultationFee;
-  final DateTime createdAt;
-
-  Map<String, dynamic> toJson() => {
-    'doctorNotes': doctorNotes,
-    'medicines': medicines.map((m) => m.toJson()).toList(),
-    'consultationFee': consultationFee,
-    'createdAt': createdAt.toIso8601String(),
-  };
-
-  factory Prescription.fromJson(Map<String, dynamic> json) {
-    return Prescription(
-      doctorNotes: json['doctorNotes'] as String? ?? '',
-      medicines: (json['medicines'] as List<dynamic>? ?? [])
-          .map(
-            (m) => PrescriptionMedicine.fromJson(
-              Map<String, dynamic>.from(m as Map),
-            ),
-          )
-          .toList(),
-      consultationFee: (json['consultationFee'] as num?)?.toDouble() ?? 0,
-      createdAt:
-          DateTime.tryParse(json['createdAt'] as String? ?? '') ??
-          DateTime.now(),
-    );
-  }
-}
-
-// ── PrescriptionMedicine ──────────────────────────────────────────────────────
-class PrescriptionMedicine {
-  PrescriptionMedicine({required this.name, required this.dosage});
-
-  final String name;
-  final String dosage;
-
-  Map<String, dynamic> toJson() => {'name': name, 'dosage': dosage};
-
-  factory PrescriptionMedicine.fromJson(Map<String, dynamic> json) =>
-      PrescriptionMedicine(
-        name: json['name'] as String? ?? '',
-        dosage: json['dosage'] as String? ?? '',
-      );
-}
-
-// ── PatientHistory ────────────────────────────────────────────────────────────
-class PatientHistory {
-  PatientHistory({
-    required this.phoneNumber,
-    required this.patientName,
-    required this.visits,
-  });
-
-  final String phoneNumber;
-  final String patientName;
-  final List<PatientRecord> visits; // sorted newest first
-
-  int get visitCount => visits.length;
-  bool get isReturning => visits.length > 1;
-
-  double get totalFeePaid =>
-      visits.fold(0, (sum, v) => sum + (v.prescription?.consultationFee ?? 0));
-}
-
-// ── DashboardStats ────────────────────────────────────────────────────────────
-class DashboardStats {
-  DashboardStats({
-    required this.totalToday,
-    required this.followUpsToday,
-    required this.pendingCases,
-    required this.completedCases,
-    required this.totalRevenue,
-    required this.totalPrescriptions,
-  });
-
-  final int totalToday;
-  final int followUpsToday;
-  final int pendingCases;
-  final int completedCases;
-  final double totalRevenue;
-  final int totalPrescriptions;
-}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CLINIC CONTROLLER
@@ -275,42 +40,58 @@ class ClinicController extends ChangeNotifier {
 
   // ── Firebase refs ─────────────────────────────────────────────────────────
   // ALL data lives under clinics/{clinicId}/ — never a shared path.
-  DatabaseReference get _root =>
-      FirebaseDatabase.instance.ref('clinics/$clinicId');
-
-  DatabaseReference get _recordsRef => _root.child('records');
+  // Paths are built by FirebasePaths so the clinic prefix can never be
+  // forgotten or mistyped at a call site.
+  DatabaseReference get _recordsRef => FirebasePaths.records(clinicId);
 
   StreamSubscription<DatabaseEvent>? _recordsSub;
+  Timer? _timeoutTimer;
 
   // ─────────────────────────────────────────────────────────────────────────
   // INITIALISE — start listening to Firebase
   // ─────────────────────────────────────────────────────────────────────────
   void initialize() {
+    // Re-entrant: the connection-error screen calls this again on Retry, and
+    // without cancelling first every retry would leak another listener onto the
+    // same path.
+    _recordsSub?.cancel();
+    _recordsSub = null;
+    _timeoutTimer?.cancel();
+
     isLoading = true;
+    _error = null;
     notifyListeners();
+
+    // ── Timeout guard: if Firebase doesn't respond in 10s, stop loading ──
+    _timeoutTimer = Timer(const Duration(seconds: 10), () {
+      if (isLoading) {
+        isLoading = false;
+        _error = 'Connection timed out. Check your internet or Firebase setup.';
+        notifyListeners();
+      }
+    });
 
     _recordsSub = _recordsRef.onValue.listen(
       (event) {
+        _timeoutTimer?.cancel(); // ← cancel timeout on success
         final raw = event.snapshot.value;
         if (raw == null) {
           records = [];
         } else {
           final map = Map<String, dynamic>.from(raw as Map);
-          records =
-              map.entries.map((e) {
-                  return PatientRecord.fromJson(
-                    Map<String, dynamic>.from(e.value as Map),
-                    id: e.key,
-                  );
-                }).toList()
-                // newest first
-                ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+          records = map.entries.map((e) {
+            return PatientRecord.fromJson(
+              Map<String, dynamic>.from(e.value as Map),
+              id: e.key,
+            );
+          }).toList()..sort((a, b) => b.createdAt.compareTo(a.createdAt));
         }
         isLoading = false;
         _error = null;
         notifyListeners();
       },
       onError: (Object err) {
+        _timeoutTimer?.cancel(); // ← cancel timeout on error too
         _error = err.toString();
         isLoading = false;
         notifyListeners();
@@ -321,6 +102,7 @@ class ClinicController extends ChangeNotifier {
   @override
   void dispose() {
     _recordsSub?.cancel();
+    _timeoutTimer?.cancel();
     super.dispose();
   }
 
@@ -344,22 +126,32 @@ class ClinicController extends ChangeNotifier {
           : phoneSuffix.padLeft(4, '0');
       final patientId = '$namePrefix$phonePart';
 
-      // Appointment number: YYYYMMDD + sequence (count of today's records + 1)
-      final todayStr =
-          '${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}';
-      final todayCount =
-          records
-              .where(
-                (r) =>
-                    r.createdAt.year == now.year &&
-                    r.createdAt.month == now.month &&
-                    r.createdAt.day == now.day,
-              )
-              .length +
-          1;
-      final appointmentNumber =
-          '$todayStr-${todayCount.toString().padLeft(3, '0')}';
-      // ... all existing ID generation logic unchanged ...
+      // Appointment number: allocated through a Firebase transaction so that
+      // two receptionists registering simultaneously can never be handed the
+      // same token. Previously this counted today's records in local memory,
+      // which both raced and depended on the initial sync having completed.
+      //
+      // If the transaction fails (offline, permission), fall back to the old
+      // local-count behaviour rather than blocking the registration — a
+      // possibly-duplicated token is far less harmful than a patient who
+      // cannot be registered at all. The fallback is logged so it is visible.
+      String appointmentNumber;
+      try {
+        final token = await const TokenRepository().allocate(
+          clinicId: clinicId,
+          when: now,
+        );
+        appointmentNumber = token.displayNumber;
+      } catch (e) {
+        debugPrint(
+          '[ClinicController] token transaction failed, using local count: $e',
+        );
+        final todayStr = dateKeyOf(now);
+        final todayCount =
+            records.where((r) => isSameDay(r.createdAt, now)).length + 1;
+        appointmentNumber =
+            '$todayStr-${todayCount.toString().padLeft(3, '0')}';
+      }
 
       final record = PatientRecord(
         id: newRef.key!,
@@ -405,16 +197,37 @@ class ClinicController extends ChangeNotifier {
       'prescription': prescription.toJson(),
     });
 
-    // Also generate and store PDF (via platform bridge)
+    // Generate and upload the PDF. This is intentionally NOT awaited: the
+    // prescription is already saved, and Storage being down must never make
+    // confirming a prescription fail. But the failure is no longer swallowed —
+    // it lands in `pdfUploadWarning` so the UI can show it.
     final record = records.firstWhere((r) => r.id == recordId);
     final updated = record.copyWith(
       status: RecordStatus.confirmed,
       prescription: prescription,
     );
-    FirebaseBridge.storePrescriptionPdf(
-      clinicId,
-      updated,
-    ).catchError((e) => debugPrint('[FirebaseBridge] PDF failed: $e'));
+    _pdfUploadWarning = null;
+    unawaited(
+      FirebaseBridge.storePrescriptionPdf(clinicId, updated).catchError((
+        Object e,
+      ) {
+        debugPrint('[ClinicController] prescription PDF upload failed: $e');
+        _pdfUploadWarning = e is AppFailure ? e.message : e.toString();
+        notifyListeners();
+      }),
+    );
+  }
+
+  /// Set when the most recent prescription PDF failed to upload to Storage.
+  /// The prescription itself was still saved — the PDF can be regenerated on
+  /// demand from the record. Cleared on the next successful confirm.
+  String? _pdfUploadWarning;
+  String? get pdfUploadWarning => _pdfUploadWarning;
+
+  void clearPdfUploadWarning() {
+    if (_pdfUploadWarning == null) return;
+    _pdfUploadWarning = null;
+    notifyListeners();
   }
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -440,11 +253,11 @@ class ClinicController extends ChangeNotifier {
   /// Opens WhatsApp with a pre-filled follow-up reminder message.
   /// Returns true if launched, false if phone number is invalid.
   bool sendWhatsAppReminder(PatientRecord record) {
-    final digits = record.phoneNumber.replaceAll(RegExp(r'\D'), '');
-    if (digits.length < 10) return false;
+    // Country code now comes from AppConfig (defaults to '91'), so a clinic
+    // outside India can be deployed without editing this file.
+    final phone = toDialingNumber(record.phoneNumber);
+    if (phone == null) return false;
 
-    // Use 91 (India) prefix if not already present
-    final phone = digits.startsWith('91') ? digits : '91$digits';
     final followUpText = record.followUpDate != null
         ? 'Your follow-up appointment is scheduled for ${record.formattedFollowUpDate}.'
         : 'Please contact us to schedule your follow-up appointment.';
@@ -571,32 +384,4 @@ class ClinicController extends ChangeNotifier {
 
     return result;
   }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// DATE FORMATTING HELPERS
-// ─────────────────────────────────────────────────────────────────────────────
-const _months = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
-
-String _formatDate(DateTime dt) =>
-    '${dt.day} ${_months[dt.month - 1]} ${dt.year}';
-
-String _formatDateTime(DateTime dt) {
-  final hour = dt.hour > 12 ? dt.hour - 12 : (dt.hour == 0 ? 12 : dt.hour);
-  final ampm = dt.hour >= 12 ? 'PM' : 'AM';
-  final min = dt.minute.toString().padLeft(2, '0');
-  return '${_formatDate(dt)}, $hour:$min $ampm';
 }

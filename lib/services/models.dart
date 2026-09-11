@@ -1,15 +1,38 @@
 // lib/services/models.dart
+// ─────────────────────────────────────────────────────────────────────────────
+//  Single source of truth for every data model.
 //
-// All models are IDENTICAL to your existing main.dart models.
-// Zero changes — just moved to a separate file for cleanliness.
+//  HISTORY:
+//    Originally there were two divergent definitions of these models — one
+//    here, one inside clinic_controller.dart. They disagreed on:
+//      • RecordStatus: `{ registered, confirmed }` here vs `{ pending,
+//        confirmed }` in the controller.
+//      • Prescription timestamp: `confirmedAt` here vs `createdAt` in the
+//        controller.
+//      • PatientRecord.fromJson: `id` read from the map here vs injected as a
+//        `{required String id}` named parameter in the controller.
+//    main.dart worked around this with a `hide` clause.
+//
+//  The controller now does `export 'models.dart'`, so the authoritative
+//  definitions live here and there is exactly ONE set. The enum/field choices
+//  below follow the controller (which is what the app actually ships):
+//      • RecordStatus keeps `{ pending, confirmed }` — these are the raw
+//        strings already persisted in Firebase, so existing rows keep parsing.
+//      • Prescription keeps `createdAt` — that is what live code writes.
+//    Backward compatibility is preserved for any older row:
+//      • `status: 'registered'` → pending
+//      • `prescription.confirmedAt` → createdAt
+// ─────────────────────────────────────────────────────────────────────────────
+
+import '../core/utils/date_x.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // ENUMS
 // ─────────────────────────────────────────────────────────────────────────────
 
-enum RecordStatus { registered, confirmed }
+enum RecordStatus { pending, confirmed }
 
-enum FollowUpStatus { overdue, today, upcoming, none }
+enum FollowUpStatus { none, upcoming, today, overdue }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PATIENT RECORD
@@ -52,33 +75,80 @@ class PatientRecord {
   final bool isFollowUp;
   final bool reminderSent;
 
+  // ── Computed properties ───────────────────────────────────────────────────
+
   String get statusLabel =>
-      status == RecordStatus.confirmed ? '✓ Confirmed' : '○ Waiting';
+      status == RecordStatus.confirmed ? 'Confirmed' : 'Pending';
 
-  String get formattedCreatedAt {
-    final dt = createdAt;
-    final mm = dt.minute.toString().padLeft(2, '0');
-    return '${dt.day}/${dt.month}/${dt.year} ${dt.hour}:$mm';
-  }
+  String get formattedCreatedAt => formatDateTime(createdAt);
 
-  String? get formattedFollowUpDate {
-    if (followUpDate == null) return null;
-    final dt = followUpDate!;
-    return '${dt.day}/${dt.month}/${dt.year}';
-  }
+  String? get formattedFollowUpDate =>
+      followUpDate != null ? formatDate(followUpDate!) : null;
 
   FollowUpStatus get followUpStatus {
     if (followUpDate == null) return FollowUpStatus.none;
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final fud = DateTime(
+    final due = DateTime(
       followUpDate!.year,
       followUpDate!.month,
       followUpDate!.day,
     );
-    if (fud.isBefore(today)) return FollowUpStatus.overdue;
-    if (fud.isAtSameMomentAs(today)) return FollowUpStatus.today;
+    if (due.isBefore(today)) return FollowUpStatus.overdue;
+    if (due.isAtSameMomentAs(today)) return FollowUpStatus.today;
     return FollowUpStatus.upcoming;
+  }
+
+  // ── Serialisation ─────────────────────────────────────────────────────────
+
+  Map<String, dynamic> toJson() => {
+    'patientId': patientId,
+    'patientName': patientName,
+    'age': age,
+    'address': address,
+    'phoneNumber': phoneNumber,
+    'caseDescription': caseDescription,
+    'caseType': caseType,
+    'status': status.name,
+    'createdAt': createdAt.toIso8601String(),
+    'appointmentNumber': appointmentNumber,
+    'reminderSent': reminderSent,
+    if (prescription != null) 'prescription': prescription!.toJson(),
+    if (pdfBase64 != null) 'pdfBase64': pdfBase64,
+    if (followUpDate != null) 'followUpDate': followUpDate!.toIso8601String(),
+    'isFollowUp': isFollowUp,
+  };
+
+  /// The controller injects the Firebase push key as `id` (it lives in the
+  /// path, not the payload), hence the required named parameter.
+  factory PatientRecord.fromJson(
+    Map<String, dynamic> json, {
+    required String id,
+  }) {
+    return PatientRecord(
+      id: id,
+      patientId: json['patientId'] as String? ?? '',
+      patientName: json['patientName'] as String? ?? '',
+      age: (json['age'] as num?)?.toInt() ?? 0,
+      address: json['address'] as String? ?? '',
+      phoneNumber: json['phoneNumber'] as String? ?? '',
+      caseDescription: json['caseDescription'] as String? ?? '',
+      caseType: json['caseType'] as String? ?? 'New Case',
+      status: _parseStatus(json['status'] as String?),
+      createdAt: parseFlexibleDate(json['createdAt']),
+      appointmentNumber: json['appointmentNumber'] as String? ?? '',
+      prescription: json['prescription'] == null
+          ? null
+          : Prescription.fromJson(
+              Map<String, dynamic>.from(json['prescription'] as Map),
+            ),
+      pdfBase64: json['pdfBase64'] as String?,
+      followUpDate: json['followUpDate'] == null
+          ? null
+          : parseFlexibleDate(json['followUpDate']),
+      isFollowUp: json['isFollowUp'] as bool? ?? false,
+      reminderSent: json['reminderSent'] as bool? ?? false,
+    );
   }
 
   PatientRecord copyWith({
@@ -110,67 +180,15 @@ class PatientRecord {
     );
   }
 
-  Map<String, dynamic> toJson() {
-    return {
-      'id': id,
-      'patientId': patientId,
-      'appointmentNumber': appointmentNumber,
-      'createdAt': createdAt.toIso8601String(),
-      'patientName': patientName,
-      'age': age,
-      'address': address,
-      'phoneNumber': phoneNumber,
-      'caseDescription': caseDescription,
-      'caseType': caseType,
-      'status': status.name,
-      'prescription': prescription?.toJson(),
-      'pdfBase64': pdfBase64,
-      'followUpDate': followUpDate?.toIso8601String(),
-      'isFollowUp': isFollowUp,
-      'reminderSent': reminderSent,
-    };
-  }
-
-  factory PatientRecord.fromJson(Map<String, dynamic> json) {
-    return PatientRecord(
-      id: json['id'] as String,
-      patientId: json['patientId'] as String,
-      appointmentNumber: json['appointmentNumber'] as String,
-      // Firestore may return Timestamp or String
-      createdAt: _parseDateTime(json['createdAt']),
-      patientName: json['patientName'] as String,
-      age: json['age'] as int,
-      address: json['address'] as String,
-      phoneNumber: json['phoneNumber'] as String,
-      caseDescription: json['caseDescription'] as String,
-      caseType: json['caseType'] as String,
-      status: RecordStatus.values.byName(json['status'] as String),
-      prescription: json['prescription'] == null
-          ? null
-          : Prescription.fromJson(
-              json['prescription'] as Map<String, dynamic>,
-            ),
-      pdfBase64: json['pdfBase64'] as String?,
-      followUpDate: json['followUpDate'] == null
-          ? null
-          : _parseDateTime(json['followUpDate']),
-      isFollowUp: json['isFollowUp'] as bool? ?? false,
-      reminderSent: json['reminderSent'] as bool? ?? false,
-    );
-  }
-
-  /// Handles both Firestore Timestamp objects and ISO string dates.
-  static DateTime _parseDateTime(dynamic value) {
-    if (value == null) return DateTime.now();
-    // Firestore Timestamp
-    if (value is DateTime) return value;
-    // cloud_firestore Timestamp type
-    try {
-      // Timestamp has a toDate() method
-      return (value as dynamic).toDate() as DateTime;
-    } catch (_) {}
-    // ISO string fallback
-    return DateTime.parse(value.toString());
+  static RecordStatus _parseStatus(String? value) {
+    switch (value) {
+      case 'confirmed':
+        return RecordStatus.confirmed;
+      case 'pending':
+      case 'registered': // backwards compat with older writes
+      default:
+        return RecordStatus.pending;
+    }
   }
 }
 
@@ -183,29 +201,36 @@ class Prescription {
     required this.doctorNotes,
     required this.medicines,
     required this.consultationFee,
-    required this.confirmedAt,
+    required this.createdAt,
   });
 
   final String doctorNotes;
   final List<PrescriptionMedicine> medicines;
   final double consultationFee;
-  final DateTime confirmedAt;
+
+  /// Live code writes `createdAt`; keep that so new rows round-trip cleanly.
+  final DateTime createdAt;
 
   Map<String, dynamic> toJson() => {
-        'doctorNotes': doctorNotes,
-        'medicines': medicines.map((m) => m.toJson()).toList(),
-        'consultationFee': consultationFee,
-        'confirmedAt': confirmedAt.toIso8601String(),
-      };
+    'doctorNotes': doctorNotes,
+    'medicines': medicines.map((m) => m.toJson()).toList(),
+    'consultationFee': consultationFee,
+    'createdAt': createdAt.toIso8601String(),
+  };
 
   factory Prescription.fromJson(Map<String, dynamic> json) {
     return Prescription(
-      doctorNotes: json['doctorNotes'] as String,
-      medicines: (json['medicines'] as List<dynamic>)
-          .map((e) => PrescriptionMedicine.fromJson(e as Map<String, dynamic>))
+      doctorNotes: json['doctorNotes'] as String? ?? '',
+      medicines: (json['medicines'] as List<dynamic>? ?? [])
+          .map(
+            (m) => PrescriptionMedicine.fromJson(
+              Map<String, dynamic>.from(m as Map),
+            ),
+          )
           .toList(),
-      consultationFee: (json['consultationFee'] as num).toDouble(),
-      confirmedAt: PatientRecord._parseDateTime(json['confirmedAt']),
+      consultationFee: (json['consultationFee'] as num?)?.toDouble() ?? 0,
+      // Accept the older 'confirmedAt' key if it exists.
+      createdAt: parseFlexibleDate(json['createdAt'] ?? json['confirmedAt']),
     );
   }
 }
@@ -222,34 +247,11 @@ class PrescriptionMedicine {
 
   Map<String, dynamic> toJson() => {'name': name, 'dosage': dosage};
 
-  factory PrescriptionMedicine.fromJson(Map<String, dynamic> json) {
-    return PrescriptionMedicine(
-      name: json['name'] as String,
-      dosage: json['dosage'] as String,
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// DASHBOARD STATS
-// ─────────────────────────────────────────────────────────────────────────────
-
-class DashboardStats {
-  const DashboardStats({
-    required this.totalToday,
-    required this.followUpsToday,
-    required this.pendingCases,
-    required this.completedCases,
-    required this.totalRevenue,
-    required this.totalPrescriptions,
-  });
-
-  final int totalToday;
-  final int followUpsToday;
-  final int pendingCases;
-  final int completedCases;
-  final double totalRevenue;
-  final int totalPrescriptions;
+  factory PrescriptionMedicine.fromJson(Map<String, dynamic> json) =>
+      PrescriptionMedicine(
+        name: json['name'] as String? ?? '',
+        dosage: json['dosage'] as String? ?? '',
+      );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -265,14 +267,37 @@ class PatientHistory {
 
   final String phoneNumber;
   final String patientName;
-  List<PatientRecord> visits;
+
+  /// Sorted newest-first by the controller before it is constructed.
+  final List<PatientRecord> visits;
 
   int get visitCount => visits.length;
   bool get isReturning => visits.length > 1;
 
-  double get totalFeePaid => visits
-      .where((r) => r.prescription != null)
-      .fold(0.0, (sum, r) => sum + r.prescription!.consultationFee);
+  double get totalFeePaid =>
+      visits.fold(0, (sum, v) => sum + (v.prescription?.consultationFee ?? 0));
 
   PatientRecord? get lastVisit => visits.isNotEmpty ? visits.first : null;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// DASHBOARD STATS
+// ─────────────────────────────────────────────────────────────────────────────
+
+class DashboardStats {
+  DashboardStats({
+    required this.totalToday,
+    required this.followUpsToday,
+    required this.pendingCases,
+    required this.completedCases,
+    required this.totalRevenue,
+    required this.totalPrescriptions,
+  });
+
+  final int totalToday;
+  final int followUpsToday;
+  final int pendingCases;
+  final int completedCases;
+  final double totalRevenue;
+  final int totalPrescriptions;
 }

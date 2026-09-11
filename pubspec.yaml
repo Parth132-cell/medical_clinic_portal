@@ -36,7 +36,6 @@ dependencies:
   cupertino_icons: ^1.0.8
   pdf: ^3.11.3
   firebase_core: ^4.7.0
-  cloud_firestore: ^6.3.0
   web: ^1.1.1
   shared_preferences: ^2.5.5
   url_launcher: ^6.3.2
@@ -45,7 +44,11 @@ dependencies:
   open_file: ^3.5.11
   path_provider: ^2.1.5
   printing: ^5.14.3
-  
+  # Used by the PIN hashing utilities (was previously only a transitive dep).
+  crypto: ^3.0.6
+  # Used by the WhatsApp Cloud API notification provider.
+  http: ^1.2.2
+
 
 dev_dependencies:
   flutter_test:

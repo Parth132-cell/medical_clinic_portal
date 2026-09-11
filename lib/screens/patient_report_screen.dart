@@ -4,24 +4,9 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 
+import '../core/theme/app_colors.dart';
 import '../services/clinic_controller.dart';
 import '../services/patient_report_builder.dart';
-
-// ─── Colours ─────────────────────────────────────────────────────────────────
-class _C {
-  static const primary = Color(0xFF2D5BFF);
-  static const primaryLight = Color(0xFFF0F4FF);
-  static const success = Color(0xFF00B894);
-  static const successLight = Color(0xFFE8F8F5);
-  static const warning = Color(0xFFFF6B35);
-  static const error = Color(0xFFE74C3C);
-  static const errorLight = Color(0xFFFDEDED);
-  static const textPrimary = Color(0xFF1F2937);
-  static const textSecondary = Color(0xFF6B7280);
-  static const border = Color(0xFFE5E7EB);
-  static const background = Color(0xFFF8F9FF);
-  static const surface = Color(0xFFFFFFFF);
-}
 
 // ─── Period type ──────────────────────────────────────────────────────────────
 enum _PeriodType { weekly, monthly, custom }
@@ -151,9 +136,9 @@ class _PatientReportScreenState extends State<PatientReportScreen> {
       builder: (context, child) => Theme(
         data: Theme.of(context).copyWith(
           colorScheme: const ColorScheme.light(
-            primary: _C.primary,
+            primary: AppColors.primary,
             onPrimary: Colors.white,
-            surface: _C.surface,
+            surface: AppColors.surfaceLight,
           ),
         ),
         child: child!,
@@ -229,10 +214,10 @@ class _PatientReportScreenState extends State<PatientReportScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _C.background,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text('Patient Reports'),
-        backgroundColor: _C.primary,
+        backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         elevation: 0,
         centerTitle: true,
@@ -281,7 +266,7 @@ class _PatientReportScreenState extends State<PatientReportScreen> {
           'Select Report Period',
           style: Theme.of(context).textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.w700,
-            color: _C.textPrimary,
+            color: AppColors.textPrimary,
           ),
         ),
         const SizedBox(height: 12),
@@ -304,16 +289,16 @@ class _PatientReportScreenState extends State<PatientReportScreen> {
                     horizontal: 8,
                   ),
                   decoration: BoxDecoration(
-                    color: isSelected ? _C.primary : _C.surface,
+                    color: isSelected ? AppColors.primary : AppColors.surfaceLight,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: isSelected ? _C.primary : _C.border,
+                      color: isSelected ? AppColors.primary : AppColors.border,
                       width: isSelected ? 2 : 1,
                     ),
                     boxShadow: isSelected
                         ? [
                             BoxShadow(
-                              color: _C.primary.withValues(alpha: 0.2),
+                              color: AppColors.primary.withValues(alpha: 0.2),
                               blurRadius: 10,
                               offset: const Offset(0, 4),
                             ),
@@ -324,7 +309,7 @@ class _PatientReportScreenState extends State<PatientReportScreen> {
                     children: [
                       Icon(
                         p.icon,
-                        color: isSelected ? Colors.white : _C.textSecondary,
+                        color: isSelected ? Colors.white : AppColors.textSecondary,
                         size: 26,
                       ),
                       const SizedBox(height: 8),
@@ -334,7 +319,7 @@ class _PatientReportScreenState extends State<PatientReportScreen> {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: isSelected ? Colors.white : _C.textPrimary,
+                          color: isSelected ? Colors.white : AppColors.textPrimary,
                         ),
                       ),
                     ],
@@ -351,7 +336,7 @@ class _PatientReportScreenState extends State<PatientReportScreen> {
   // ── Custom range picker ────────────────────────────────────────────────────
   Widget _buildCustomRangePicker() {
     return Card(
-      color: _C.surface,
+      color: AppColors.surfaceLight,
       elevation: 2,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
@@ -363,7 +348,7 @@ class _PatientReportScreenState extends State<PatientReportScreen> {
               'Custom Date Range',
               style: Theme.of(context).textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.w700,
-                color: _C.textPrimary,
+                color: AppColors.textPrimary,
               ),
             ),
             const SizedBox(height: 12),
@@ -378,7 +363,7 @@ class _PatientReportScreenState extends State<PatientReportScreen> {
                 ),
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 12),
-                  child: Icon(Icons.arrow_forward, color: _C.textSecondary),
+                  child: Icon(Icons.arrow_forward, color: AppColors.textSecondary),
                 ),
                 Expanded(
                   child: _DateBox(
@@ -397,8 +382,8 @@ class _PatientReportScreenState extends State<PatientReportScreen> {
                 icon: const Icon(Icons.edit_calendar, size: 18),
                 label: const Text('Change Dates'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: _C.primary,
-                  side: const BorderSide(color: _C.primary),
+                  foregroundColor: AppColors.primary,
+                  side: const BorderSide(color: AppColors.primary),
                 ),
               ),
             ),
@@ -414,9 +399,9 @@ class _PatientReportScreenState extends State<PatientReportScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: _C.primaryLight,
+        color: AppColors.primaryLight,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _C.primary.withValues(alpha: 0.3)),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
       ),
       child: Row(
         children: [
@@ -424,7 +409,7 @@ class _PatientReportScreenState extends State<PatientReportScreen> {
             width: 52,
             height: 52,
             decoration: const BoxDecoration(
-              color: _C.primary,
+              color: AppColors.primary,
               shape: BoxShape.circle,
             ),
             child: const Icon(
@@ -443,13 +428,13 @@ class _PatientReportScreenState extends State<PatientReportScreen> {
                   style: const TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: 15,
-                    color: _C.primary,
+                    color: AppColors.primary,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   '${_fmtDisplay(_previewFrom)}  →  ${_fmtDisplay(_previewTo)}',
-                  style: const TextStyle(fontSize: 12, color: _C.textSecondary),
+                  style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -459,7 +444,7 @@ class _PatientReportScreenState extends State<PatientReportScreen> {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: count == 0 ? _C.warning : _C.success,
+                    color: count == 0 ? AppColors.warning : AppColors.success,
                   ),
                 ),
               ],
@@ -478,7 +463,7 @@ class _PatientReportScreenState extends State<PatientReportScreen> {
       child: FilledButton.icon(
         onPressed: isLoading ? null : _generate,
         style: FilledButton.styleFrom(
-          backgroundColor: _C.primary,
+          backgroundColor: AppColors.primary,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
@@ -506,31 +491,31 @@ class _PatientReportScreenState extends State<PatientReportScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: _C.successLight,
+        color: AppColors.successLight,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: _C.success.withValues(alpha: 0.4)),
+        border: Border.all(color: AppColors.success.withValues(alpha: 0.4)),
       ),
       child: Row(
         children: [
-          const Icon(Icons.check_circle, color: _C.success, size: 22),
+          const Icon(Icons.check_circle, color: AppColors.success, size: 22),
           const SizedBox(width: 10),
           const Expanded(
             child: Text(
               'Report generated successfully!',
-              style: TextStyle(fontWeight: FontWeight.w600, color: _C.success),
+              style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.success),
             ),
           ),
           TextButton.icon(
             onPressed: _openPdf,
             icon: const Icon(Icons.open_in_new, size: 16),
             label: const Text('Open / Print'),
-            style: TextButton.styleFrom(foregroundColor: _C.success),
+            style: TextButton.styleFrom(foregroundColor: AppColors.success),
           ),
           TextButton.icon(
             onPressed: _sharePdf,
             icon: const Icon(Icons.download_outlined, size: 16),
             label: const Text('Download'),
-            style: TextButton.styleFrom(foregroundColor: _C.primary),
+            style: TextButton.styleFrom(foregroundColor: AppColors.primary),
           ),
         ],
       ),
@@ -542,20 +527,20 @@ class _PatientReportScreenState extends State<PatientReportScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: _C.errorLight,
+        color: AppColors.errorLight,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: _C.error.withValues(alpha: 0.4)),
+        border: Border.all(color: AppColors.error.withValues(alpha: 0.4)),
       ),
       child: Row(
         children: [
-          const Icon(Icons.error_outline, color: _C.error, size: 20),
+          const Icon(Icons.error_outline, color: AppColors.error, size: 20),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               _errorMessage.isNotEmpty
                   ? _errorMessage
                   : 'Failed to generate report. Please try again.',
-              style: const TextStyle(color: _C.error, fontSize: 13),
+              style: const TextStyle(color: AppColors.error, fontSize: 13),
             ),
           ),
         ],
@@ -572,7 +557,7 @@ class _PatientReportScreenState extends State<PatientReportScreen> {
           'Preview',
           style: Theme.of(context).textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.w700,
-            color: _C.textPrimary,
+            color: AppColors.textPrimary,
           ),
         ),
         const SizedBox(height: 10),
@@ -580,7 +565,7 @@ class _PatientReportScreenState extends State<PatientReportScreen> {
           height: 600,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: _C.border),
+            border: Border.all(color: AppColors.border),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.06),
@@ -666,9 +651,9 @@ class _DateBox extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         decoration: BoxDecoration(
-          color: _C.background,
+          color: AppColors.background,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: date != null ? _C.primary : _C.border),
+          border: Border.all(color: date != null ? AppColors.primary : AppColors.border),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -677,7 +662,7 @@ class _DateBox extends StatelessWidget {
               label,
               style: const TextStyle(
                 fontSize: 11,
-                color: _C.textSecondary,
+                color: AppColors.textSecondary,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -687,7 +672,7 @@ class _DateBox extends StatelessWidget {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
-                color: date != null ? _C.primary : _C.textSecondary,
+                color: date != null ? AppColors.primary : AppColors.textSecondary,
               ),
             ),
           ],

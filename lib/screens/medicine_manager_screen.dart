@@ -10,23 +10,9 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import 'package:flutter/material.dart';
-import '../services/medicine_service.dart';
 
-// ─── App colours (mirrors AppColors in main.dart) ─────────────────────────────
-class _C {
-  static const primary = Color(0xFF2D5BFF);
-  static const primaryLight = Color(0xFFF0F4FF);
-  static const success = Color(0xFF00B894);
-  static const successLight = Color(0xFFE8F8F5);
-  static const warning = Color(0xFFFF6B35);
-  static const error = Color(0xFFE74C3C);
-  static const errorLight = Color(0xFFFDEDED);
-  static const textPrimary = Color(0xFF1F2937);
-  static const textSecondary = Color(0xFF6B7280);
-  static const border = Color(0xFFE5E7EB);
-  static const background = Color(0xFFF8F9FF);
-  static const surface = Color(0xFFFFFFFF);
-}
+import '../core/theme/app_colors.dart';
+import '../services/medicine_service.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 class MedicineManagerScreen extends StatefulWidget {
@@ -82,7 +68,7 @@ class _MedicineManagerScreenState extends State<MedicineManagerScreen> {
       _nameController.clear();
       _focusNode.requestFocus();
       if (mounted) {
-        _showSnack('$name added successfully', _C.success);
+        _showSnack('$name added successfully', AppColors.success);
       }
     } catch (e) {
       setState(() => _addError = e.toString().replaceFirst('Exception: ', ''));
@@ -97,9 +83,9 @@ class _MedicineManagerScreenState extends State<MedicineManagerScreen> {
     if (!confirmed) return;
     try {
       await _service.deleteMedicine(entry.key);
-      if (mounted) _showSnack('${entry.name} removed', _C.warning);
+      if (mounted) _showSnack('${entry.name} removed', AppColors.warning);
     } catch (e) {
-      if (mounted) _showSnack('Failed to delete: $e', _C.error);
+      if (mounted) _showSnack('Failed to delete: $e', AppColors.error);
     }
   }
 
@@ -120,7 +106,7 @@ class _MedicineManagerScreenState extends State<MedicineManagerScreen> {
                 child: const Text('Cancel'),
               ),
               FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: _C.error),
+                style: FilledButton.styleFrom(backgroundColor: AppColors.error),
                 onPressed: () => Navigator.pop(ctx, true),
                 child: const Text('Remove'),
               ),
@@ -146,10 +132,10 @@ class _MedicineManagerScreenState extends State<MedicineManagerScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _C.background,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text('Medicine Manager'),
-        backgroundColor: _C.primary,
+        backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         centerTitle: true,
         elevation: 0,
@@ -172,7 +158,7 @@ class _MedicineManagerScreenState extends State<MedicineManagerScreen> {
   // ── Add panel ─────────────────────────────────────────────────────────────
   Widget _buildAddPanel() {
     return Container(
-      color: _C.surface,
+      color: AppColors.surfaceLight,
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -182,7 +168,7 @@ class _MedicineManagerScreenState extends State<MedicineManagerScreen> {
             style: TextStyle(
               fontWeight: FontWeight.w700,
               fontSize: 15,
-              color: _C.textPrimary,
+              color: AppColors.textPrimary,
             ),
           ),
           const SizedBox(height: 10),
@@ -203,7 +189,7 @@ class _MedicineManagerScreenState extends State<MedicineManagerScreen> {
                     hintText: 'e.g. Paracetamol 500mg',
                     prefixIcon: const Icon(
                       Icons.medication_outlined,
-                      color: _C.primary,
+                      color: AppColors.primary,
                     ),
                     errorText: _addError,
                     border: OutlineInputBorder(
@@ -211,14 +197,14 @@ class _MedicineManagerScreenState extends State<MedicineManagerScreen> {
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(color: _C.border),
+                      borderSide: const BorderSide(color: AppColors.border),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(color: _C.primary, width: 2),
+                      borderSide: const BorderSide(color: AppColors.primary, width: 2),
                     ),
                     filled: true,
-                    fillColor: _C.background,
+                    fillColor: AppColors.background,
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: 14,
                       vertical: 14,
@@ -233,7 +219,7 @@ class _MedicineManagerScreenState extends State<MedicineManagerScreen> {
                 child: FilledButton.icon(
                   onPressed: _isAdding ? null : _add,
                   style: FilledButton.styleFrom(
-                    backgroundColor: _C.primary,
+                    backgroundColor: AppColors.primary,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),
@@ -262,7 +248,7 @@ class _MedicineManagerScreenState extends State<MedicineManagerScreen> {
   // ── Search bar ────────────────────────────────────────────────────────────
   Widget _buildSearchBar() {
     return Container(
-      color: _C.surface,
+      color: AppColors.surfaceLight,
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       child: TextField(
         controller: _searchController,
@@ -270,7 +256,7 @@ class _MedicineManagerScreenState extends State<MedicineManagerScreen> {
           hintText: 'Search medicines…',
           prefixIcon: const Icon(
             Icons.search,
-            color: _C.textSecondary,
+            color: AppColors.textSecondary,
             size: 20,
           ),
           suffixIcon: _searchQuery.isNotEmpty
@@ -284,18 +270,18 @@ class _MedicineManagerScreenState extends State<MedicineManagerScreen> {
               : null,
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: _C.border),
+            borderSide: const BorderSide(color: AppColors.border),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: _C.border),
+            borderSide: const BorderSide(color: AppColors.border),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: _C.primary),
+            borderSide: const BorderSide(color: AppColors.primary),
           ),
           filled: true,
-          fillColor: _C.background,
+          fillColor: AppColors.background,
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 14,
             vertical: 10,
@@ -314,7 +300,7 @@ class _MedicineManagerScreenState extends State<MedicineManagerScreen> {
         // Loading
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(
-            child: CircularProgressIndicator(color: _C.primary),
+            child: CircularProgressIndicator(color: AppColors.primary),
           );
         }
 
@@ -323,7 +309,7 @@ class _MedicineManagerScreenState extends State<MedicineManagerScreen> {
           return Center(
             child: Text(
               'Error loading medicines: ${snapshot.error}',
-              style: const TextStyle(color: _C.error),
+              style: const TextStyle(color: AppColors.error),
             ),
           );
         }
@@ -347,11 +333,11 @@ class _MedicineManagerScreenState extends State<MedicineManagerScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.search_off, size: 48, color: _C.textSecondary),
+                const Icon(Icons.search_off, size: 48, color: AppColors.textSecondary),
                 const SizedBox(height: 12),
                 Text(
                   'No medicines match "$_searchQuery"',
-                  style: const TextStyle(color: _C.textSecondary),
+                  style: const TextStyle(color: AppColors.textSecondary),
                 ),
               ],
             ),
@@ -364,7 +350,7 @@ class _MedicineManagerScreenState extends State<MedicineManagerScreen> {
             Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              color: _C.primaryLight,
+              color: AppColors.primaryLight,
               child: Text(
                 _searchQuery.isEmpty
                     ? '${all.length} medicine${all.length == 1 ? '' : 's'} in list'
@@ -372,7 +358,7 @@ class _MedicineManagerScreenState extends State<MedicineManagerScreen> {
                 style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: _C.primary,
+                  color: AppColors.primary,
                 ),
               ),
             ),
@@ -385,7 +371,7 @@ class _MedicineManagerScreenState extends State<MedicineManagerScreen> {
                   horizontal: 12,
                 ),
                 itemCount: filtered.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 4),
+                separatorBuilder: (_, _) => const SizedBox(height: 4),
                 itemBuilder: (context, index) {
                   final entry = filtered[index];
                   return _MedicineTile(
@@ -412,13 +398,13 @@ class _MedicineManagerScreenState extends State<MedicineManagerScreen> {
             width: 80,
             height: 80,
             decoration: const BoxDecoration(
-              color: _C.primaryLight,
+              color: AppColors.primaryLight,
               shape: BoxShape.circle,
             ),
             child: const Icon(
               Icons.medication_outlined,
               size: 40,
-              color: _C.primary,
+              color: AppColors.primary,
             ),
           ),
           const SizedBox(height: 16),
@@ -427,14 +413,14 @@ class _MedicineManagerScreenState extends State<MedicineManagerScreen> {
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,
-              color: _C.textPrimary,
+              color: AppColors.textPrimary,
             ),
           ),
           const SizedBox(height: 8),
           const Text(
             'Type a medicine name above and tap Add\nto build your clinic\'s medicine list.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, color: _C.textSecondary),
+            style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
           ),
         ],
       ),
@@ -467,16 +453,16 @@ class _MedicineTile extends StatelessWidget {
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 20),
         decoration: BoxDecoration(
-          color: _C.errorLight,
+          color: AppColors.errorLight,
           borderRadius: BorderRadius.circular(10),
         ),
-        child: const Icon(Icons.delete_outline, color: _C.error),
+        child: const Icon(Icons.delete_outline, color: AppColors.error),
       ),
       child: Container(
         decoration: BoxDecoration(
-          color: _C.surface,
+          color: AppColors.surfaceLight,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: _C.border),
+          border: Border.all(color: AppColors.border),
         ),
         child: ListTile(
           contentPadding: const EdgeInsets.symmetric(
@@ -487,7 +473,7 @@ class _MedicineTile extends StatelessWidget {
             width: 36,
             height: 36,
             decoration: const BoxDecoration(
-              color: _C.primaryLight,
+              color: AppColors.primaryLight,
               shape: BoxShape.circle,
             ),
             alignment: Alignment.center,
@@ -496,7 +482,7 @@ class _MedicineTile extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: _C.primary,
+                color: AppColors.primary,
               ),
             ),
           ),
@@ -505,15 +491,15 @@ class _MedicineTile extends StatelessWidget {
             style: const TextStyle(
               fontWeight: FontWeight.w600,
               fontSize: 14,
-              color: _C.textPrimary,
+              color: AppColors.textPrimary,
             ),
           ),
           subtitle: const Text(
             'Swipe left to remove',
-            style: TextStyle(fontSize: 11, color: _C.textSecondary),
+            style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
           ),
           trailing: IconButton(
-            icon: const Icon(Icons.delete_outline, color: _C.error, size: 20),
+            icon: const Icon(Icons.delete_outline, color: AppColors.error, size: 20),
             tooltip: 'Remove medicine',
             onPressed: onDelete,
           ),

@@ -8,12 +8,16 @@
 
 import 'package:firebase_database/firebase_database.dart';
 
+import '../data/firebase_paths.dart';
+
 class MedicineService {
   MedicineService({required this.clinicCode});
   final String clinicCode;
 
-  DatabaseReference get _ref =>
-      FirebaseDatabase.instance.ref('clinics/$clinicCode/medicines');
+  // Path built by FirebasePaths, not interpolated here — one place owns the
+  // `clinics/{id}/…` prefix, and it rejects an empty clinic code instead of
+  // quietly reading the unscoped node `clinics//medicines`.
+  DatabaseReference get _ref => FirebasePaths.medicines(clinicCode);
 
   // ── Add a medicine ─────────────────────────────────────────────────────────
   Future<void> addMedicine(String name) async {
