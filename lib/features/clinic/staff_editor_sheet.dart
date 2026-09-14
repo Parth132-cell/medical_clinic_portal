@@ -30,7 +30,7 @@ import '../../data/repositories/doctor_repository.dart';
 import '../../data/repositories/staff_repository.dart';
 import '../../shared/widgets/failure_view.dart';
 import '../../shared/widgets/form_section.dart';
-import 'widgets/sheet_chrome.dart';
+import '../../shared/widgets/sheet_chrome.dart';
 
 /// Returns true when an account was created or updated.
 Future<bool?> showStaffEditor(

@@ -15,6 +15,7 @@ import '../../core/theme/app_colors.dart';
 import '../../services/clinic_controller.dart';
 import '../../screens/medicine_manager_screen.dart';
 import '../../screens/patient_report_screen.dart';
+import '../../features/appointments/appointments_screen.dart';
 import '../../features/clinic/clinic_admin_screen.dart';
 import '../../features/doctor/doctor_dashboard.dart';
 import '../../features/doctor/doctor_patients_tab.dart';
@@ -87,6 +88,12 @@ class _DoctorPortalState extends State<DoctorPortal>
       appBar: AppBar(
         title: const Text('Doctor Portal'),
         actions: [
+          if (widget.session.can(Permission.appointmentView))
+            IconButton(
+              icon: const Icon(Icons.event_note_outlined),
+              tooltip: 'Appointments',
+              onPressed: () => openAppointments(context, widget.session),
+            ),
           IconButton(
             icon: const Icon(Icons.medication_outlined),
             tooltip: 'Medicine Manager',

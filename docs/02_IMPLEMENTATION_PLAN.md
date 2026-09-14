@@ -337,3 +337,111 @@ someone to go looking for the permission); `Session` is threaded through
 an unlocked context cannot survive the lock screen.
 
 **Next:** Step 5 — appointments, which need the `doctorId` this step created.
+
+---
+
+### Step 5 — the appointment book — **complete** (2026-09-13)
+
+Verification at close: `flutter analyze` → **no issues**; `flutter test` →
+**196 passing** (up from 154); `flutter build web` → **succeeds**.
+
+| New file | What it is |
+|---|---|
+| `data/models/appointment.dart` | The booking, its 10-state machine, and `patientKeyOf`'s counterpart fields. Separate from `QueueEntry` and `PatientRecord` because their lifetimes differ. |
+| `data/repositories/appointment_repository.dart` | Every read and write, each guarded on both dimensions (`require(permission)` + `requireSameClinic`). Also `patientKeyOf`, the join between a patient's walk-ins and their bookings. |
+| `features/appointments/appointment_controller.dart` | `ChangeNotifier`, matching `ClinicController`. One live subscription, switched on date change. |
+| `features/appointments/appointments_screen.dart` | Day book + upcoming, filters, search, per-patient history sheet. |
+| `features/appointments/appointment_editor_sheet.dart` | Book and edit. Slots are offered, not typed. |
+| `features/appointments/widgets/appointment_card.dart` | One booking as a row: one permission-gated primary action, everything else behind the overflow. |
+| `shared/widgets/status_badge.dart` | The shared status pill, with the appointment → colour and queue → colour mappings in one place so a status cannot be orange on one screen and red on the next. |
+
+**The status machine is the spine, and it is enforced at the write.**
+Transitions are declared once (`AppointmentStatusX.allowedNext`) as a whitelist,
+not a blacklist: the moves that lose clinical information — `completed` →
+`scheduled` would hide a consultation that happened, `cancelled` → `checkedIn`
+would admit a patient the clinic told not to come — are absent, and absences are
+only reviewable if the legal set is written down in one place. The repository
+re-reads the stored status and re-validates before every update, because the
+button that triggered the write was drawn from a snapshot that a second
+receptionist may already have invalidated.
+
+**Properties asserted by the new tests (42 of them):**
+
+- `isTerminal` and `allowedNext.isEmpty` are asserted to *agree for every
+  status*, so the two cannot drift and lie to the UI independently.
+- Nothing leads out of a terminal state — asserted over the full cross product,
+  not case by case.
+- `completed` is reachable **only** from `inConsultation`. This is what makes the
+  measured consultation duration, and therefore the step-9 ETA, trustworthy: a
+  booking cannot be marked done without a consultation having been started.
+- A patient who is present can never be recorded as a cancellation — only as a
+  no-show. The reverse would flatter the clinic's own no-show rate.
+- Every status transitions to itself, so a retried write is idempotent.
+- `Appointment.toPublicJson()` is asserted by **exact key set**
+  (`{appointmentNumber, doctorName, scheduledAt, status, queue}`) and separately
+  greped for the patient's name, phone and patient key. A tracking link is
+  readable by anyone holding it (security finding S8), so adding a field to that
+  payload cannot pass silently — the test has to be edited, which makes it a
+  decision.
+- `patientKeyOf` is stable across the formatting a front desk actually types
+  (`98765 43210`, `+91 9876543210`, `(987) 654-3210`, mixed case, stray
+  whitespace). If it were not, a patient's history would silently split in two
+  and the doctor would see half of it.
+- An unknown status on the wire parses to `scheduled` rather than throwing —
+  keeping the patient visible is the safe direction to be wrong in.
+
+**Two defects found and fixed while building the screen:**
+
+1. **Slots were computed against the wrong day.** `freeSlots` derived
+   availability from the controller's `_all`, which only ever holds the
+   *subscribed* day. The booking sheet lets someone pick any date, so it would
+   have offered slots already taken on the day they actually chose. Split into a
+   pure `slotsFrom(doctor, day, against, {excludeId})`, a synchronous
+   `freeSlots` over the loaded day, and an async `availableSlots` that reads the
+   day first when it differs. The pure function is directly testable, which is
+   how the next defect surfaced.
+2. **`occupiesSlot` is not `isActive`.** Slot availability used "is not
+   terminal", which is wrong in both directions. `completed` is terminal but
+   **does** hold its slot — a patient was genuinely seen in that time, and
+   re-offering it double-books time the doctor already spent. `waitlisted` is
+   active but holds **nothing** — that status means the clinic was full and the
+   patient agreed to wait for a cancellation, so letting their row block the
+   slot they are queued for means the cancellation they are waiting for can
+   never free it. Now a named property on the status, with a test asserting the
+   two states where it deliberately disagrees with `isActive`.
+
+   Also caught in the same pass: the card's "Accept" on a patient-requested
+   booking was wired to `confirm`, but `requested → confirmed` is not a legal
+   transition — the booking has no slot yet. It now calls `accept`
+   (→ `scheduled`), and "Mark confirmed" moved to the overflow where a
+   reminder-acknowledged booking belongs.
+
+**Editing does not move the booking.** Details and slot are separate writes with
+separate permissions (`appointmentCreate` vs `appointmentReschedule`), saved in
+that order: correcting a misspelled name needs no reschedule rights, and a failed
+move does not take the spelling fix down with it. A booking being edited is
+excluded from its own collision check (`excludeId`), or it could never be left
+where it is.
+
+**Degrading rather than blocking, in three places.** A token allocation failure
+does not stop a check-in — a patient standing at the desk must be admitted even
+when the counter is unreachable. A slot-list load failure falls back to the
+manual time picker rather than refusing the booking. A doctor-registry read
+failure costs the per-doctor filter, not the day's work.
+
+**Also landed:** the book is reachable from both portal app bars, gated on
+`appointmentView` — hidden, not disabled, matching step 4's settings entry point.
+A receptionist gets create/reschedule/cancel/check-in; a doctor gets view,
+reschedule and consult, so they never see a Cancel they cannot use.
+
+**Known gap, deliberately deferred to step 14:** `clinics/{id}/appointments`
+wants `.indexOn: ["scheduledAt", "patientId"]`. There is no `database.rules.json`
+in the repo yet — it is step 14's deliverable — and an RTDB deploy **replaces the
+entire ruleset**, so committing a file containing only an index and no read/write
+rules would default-deny everything and take the live app down the moment anyone
+ran `firebase deploy`. Until then Firebase serves these queries with a
+client-side filter and logs a warning: correct, but it downloads more than it
+needs, so this must land before a clinic has a large book.
+
+**Next:** Step 6 — tokens wired through the check-in path, then step 7's live
+queue, which is what the `queue` field on the booking already anticipates.

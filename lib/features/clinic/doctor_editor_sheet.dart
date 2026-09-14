@@ -20,7 +20,7 @@ import '../../data/models/working_hours.dart';
 import '../../data/repositories/doctor_repository.dart';
 import '../../shared/widgets/failure_view.dart';
 import '../../shared/widgets/form_section.dart';
-import 'widgets/sheet_chrome.dart';
+import '../../shared/widgets/sheet_chrome.dart';
 
 /// Returns true when a doctor was created or updated.
 Future<bool?> showDoctorEditor(

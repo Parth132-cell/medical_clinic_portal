@@ -131,18 +131,34 @@ class ClinicController extends ChangeNotifier {
       // same token. Previously this counted today's records in local memory,
       // which both raced and depended on the initial sync having completed.
       //
-      // If the transaction fails (offline, permission), fall back to the old
-      // local-count behaviour rather than blocking the registration — a
-      // possibly-duplicated token is far less harmful than a patient who
-      // cannot be registered at all. The fallback is logged so it is visible.
+      // The record's own key is the claim, so a retry inside this call cannot
+      // burn two numbers on one patient.
+      //
+      // No doctorId is passed: this is the walk-in register, which has no
+      // doctor selection, so it allocates against the shared `_general` bucket
+      // and keeps one continuous daily sequence — exactly the legacy
+      // behaviour. The per-doctor counters are driven by the appointment book's
+      // check-in path, where a doctor is actually known.
       String appointmentNumber;
       try {
         final token = await const TokenRepository().allocate(
           clinicId: clinicId,
+          claimId: newRef.key,
           when: now,
         );
         appointmentNumber = token.displayNumber;
+        _tokenWarning = null;
       } catch (e) {
+        // If the transaction fails (offline, permission), fall back to the old
+        // local-count behaviour rather than blocking the registration — a
+        // possibly-duplicated token is far less harmful than a patient who
+        // cannot be registered at all.
+        //
+        // But this number is NOT duplicate-safe: it is derived from whatever
+        // this device happens to have synced, so a second device registering in
+        // the same minute can produce the same one. That used to disappear into
+        // a debugPrint, leaving the desk to discover the collision when two
+        // patients answered to the same call. It now surfaces in the UI.
         debugPrint(
           '[ClinicController] token transaction failed, using local count: $e',
         );
@@ -151,6 +167,10 @@ class ClinicController extends ChangeNotifier {
             records.where((r) => isSameDay(r.createdAt, now)).length + 1;
         appointmentNumber =
             '$todayStr-${todayCount.toString().padLeft(3, '0')}';
+        _tokenWarning =
+            'Token $appointmentNumber was issued offline and may repeat a '
+            'number already given out. Check it against the queue before '
+            'calling the patient.';
       }
 
       final record = PatientRecord(
@@ -227,6 +247,22 @@ class ClinicController extends ChangeNotifier {
   void clearPdfUploadWarning() {
     if (_pdfUploadWarning == null) return;
     _pdfUploadWarning = null;
+    notifyListeners();
+  }
+
+  /// Set when a registration fell back to a locally-counted token because the
+  /// counter transaction could not be reached.
+  ///
+  /// Unlike [pdfUploadWarning], which reports something that can be redone
+  /// later, this one needs a human: the number on the patient's slip may
+  /// already belong to someone else, and only the desk can tell. Cleared on the
+  /// next registration that allocates properly.
+  String? _tokenWarning;
+  String? get tokenWarning => _tokenWarning;
+
+  void clearTokenWarning() {
+    if (_tokenWarning == null) return;
+    _tokenWarning = null;
     notifyListeners();
   }
 

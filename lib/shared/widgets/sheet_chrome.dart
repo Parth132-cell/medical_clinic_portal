@@ -1,17 +1,17 @@
-// lib/features/clinic/widgets/sheet_chrome.dart
+// lib/shared/widgets/sheet_chrome.dart
 // ─────────────────────────────────────────────────────────────────────────────
-//  Header and footer for the admin editor sheets.
+//  Header and footer for the editor sheets.
 //
-//  The doctor and staff editors are both long scrolling forms in a bottom
-//  sheet. Sharing the chrome keeps the save button in the same place in both,
-//  which matters more than it sounds: it is the control someone reaches for
-//  without looking.
+//  The doctor, staff and appointment editors are all long scrolling forms in a
+//  bottom sheet. Sharing the chrome keeps the save button in the same place in
+//  all of them, which matters more than it sounds: it is the control someone
+//  reaches for without looking.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_spacing.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_spacing.dart';
 
 class SheetHeader extends StatelessWidget {
   const SheetHeader({super.key, required this.title, required this.onClose});

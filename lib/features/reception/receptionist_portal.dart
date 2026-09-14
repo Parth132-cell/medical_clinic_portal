@@ -11,7 +11,9 @@ import 'package:flutter/material.dart';
 
 import '../../core/auth/session.dart';
 import '../../core/rbac/permission.dart';
+import '../../core/theme/app_colors.dart';
 import '../../services/clinic_controller.dart';
+import '../../features/appointments/appointments_screen.dart';
 import '../../features/clinic/clinic_admin_screen.dart';
 import '../../features/reception/receptionist_dashboard.dart';
 import '../../features/reception/register_tab.dart';
@@ -59,6 +61,14 @@ class _ReceptionistPortalState extends State<ReceptionistPortal>
       appBar: AppBar(
         title: const Text('Receptionist Portal'),
         actions: [
+          // Hidden rather than disabled for a role that cannot see the book,
+          // matching how the settings button below behaves.
+          if (widget.session.can(Permission.appointmentView))
+            IconButton(
+              icon: const Icon(Icons.event_note_outlined),
+              tooltip: 'Appointments',
+              onPressed: () => openAppointments(context, widget.session),
+            ),
           // Hidden rather than disabled for a role that cannot administer the
           // clinic. A legacy receptionist device does not see this; a named
           // clinic-admin account signed in at the front desk does.
@@ -93,14 +103,35 @@ class _ReceptionistPortalState extends State<ReceptionistPortal>
       ),
       body: AnimatedBuilder(
         animation: widget.controller,
-        builder: (context, _) => TabBarView(
-          controller: _tabController,
-          children: [
-            ReceptionistDashboard(controller: widget.controller),
-            RegisterTab(controller: widget.controller),
-            FollowUpsTab(controller: widget.controller),
-          ],
-        ),
+        builder: (context, _) {
+          // A token issued from a local count may collide with one another
+          // device already handed out, and only a human at the desk can tell.
+          // Shown here rather than at the register tab because the receptionist
+          // may well have moved to the dashboard by the time it resolves.
+          // Mirrors how `DoctorPortal` surfaces a failed PDF upload.
+          final warning = widget.controller.tokenWarning;
+          if (warning != null) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(warning),
+                  backgroundColor: AppColors.warning,
+                  duration: const Duration(seconds: 8),
+                ),
+              );
+              widget.controller.clearTokenWarning();
+            });
+          }
+          return TabBarView(
+            controller: _tabController,
+            children: [
+              ReceptionistDashboard(controller: widget.controller),
+              RegisterTab(controller: widget.controller),
+              FollowUpsTab(controller: widget.controller),
+            ],
+          );
+        },
       ),
     );
   }
